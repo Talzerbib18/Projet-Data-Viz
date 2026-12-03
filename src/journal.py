@@ -128,10 +128,18 @@ def main():
     para(doc, "Projet Dataviz & IA · M2 MIAGE, Université Paris-Dauphine · Format : application interactive "
               "(Streamlit + Plotly) · Auteur : Tal ZERBIB · Lien app : netflix-tal-zerbib.streamlit.app · Dépôt : github.com/Talzerbib18/Projet-Data-Viz",
          size=9, color=MUTED, space_after=2)
-    para(doc, "Destinataire : direction des programmes d'une plateforme de streaming (cas d'étude). Intention : éclairer "
-              "une décision d'investissement (produire, renouveler, licencier, diffuser mondialement). "
-              "Données : Netflix Engagement Reports S2 2023 → S1 2025 (TidyTuesday 2025-07-29), 63 899 titres × semestres, 373 Md d'heures.",
-         size=9.5, space_after=4)
+    for i, (lab, txt) in enumerate([
+        ("Destinataire : ", "direction des programmes d'une plateforme de streaming (cas d'étude)."),
+        ("Intention : ", "éclairer une décision d'investissement (produire, renouveler, acquérir des licences, "
+                         "diffuser mondialement)."),
+        ("Données : ", "Netflix Engagement Reports S2 2023 → S1 2025 (TidyTuesday 2025-07-29), "
+                       "63 899 titres × semestres, 373 Md d'heures."),
+    ]):
+        p = para(doc, "", space_after=4 if i == 2 else 1)
+        r = p.add_run(lab)
+        r.bold, r.font.size = True, Pt(9.5)
+        r = p.add_run(txt)
+        r.font.size = Pt(9.5)
 
     h(doc, "1. Prompt initial et contexte")
     para(doc, "Outil : ChatGPT (GPT-6.2) · Itération 1 · Fichiers joints : movies.csv, shows.csv. "
