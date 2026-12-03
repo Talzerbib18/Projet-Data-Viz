@@ -18,6 +18,10 @@ OUT = ROOT / "livrables" / "Journal_de_bord.docx"
 
 NAVY = RGBColor(0x1D, 0x3F, 0xA8)
 MUTED = RGBColor(0x6B, 0x72, 0x80)
+ORANGE_T = RGBColor(0xC2, 0x5A, 0x00)
+DEC_BG = {"Conservé": "E3EAFB", "Modifié": "FFF1E0", "Écarté": "FBE3E3", "Ajouté": "E6F4EA"}
+DEC_TXT = {"Conservé": RGBColor(0x1D, 0x3F, 0xA8), "Modifié": RGBColor(0xA8, 0x4B, 0x00),
+           "Écarté": RGBColor(0xB4, 0x23, 0x18), "Ajouté": RGBColor(0x1E, 0x7B, 0x3A)}
 FONT = "Arial"  # pas de ligatures : le texte copié depuis le PDF reste correct
 
 PROMPT = """Je travaille sur un projet de visualisation de données. Je te joins deux fichiers CSV issus des "Netflix Engagement Reports" (fin 2023 à mi-2025) : movies.csv (films) et shows.csv (séries).
@@ -138,129 +142,256 @@ def h(doc, text, level=1):
     p.paragraph_format.space_after = Pt(3)
 
 
+def borders(cell, **edges):
+    """borders(cell, left=("single", 24, "1D3FA8"), bottom=...) ; ("nil",) pour supprimer."""
+    tcPr = cell._tc.get_or_add_tcPr()
+    tb = tcPr.find(qn("w:tcBorders"))
+    if tb is None:
+        tb = OxmlElement("w:tcBorders"); tcPr.append(tb)
+    for edge in ("top", "left", "bottom", "right"):
+        spec = edges.get(edge, ("nil",))
+        el = OxmlElement(f"w:{edge}")
+        el.set(qn("w:val"), spec[0])
+        if spec[0] != "nil":
+            el.set(qn("w:sz"), str(spec[1])); el.set(qn("w:color"), spec[2]); el.set(qn("w:space"), "0")
+        tb.append(el)
+
+
+def padding(cell, top=60, bottom=60, left=110, right=110):
+    tcPr = cell._tc.get_or_add_tcPr()
+    mar = OxmlElement("w:tcMar")
+    for k, v in (("top", top), ("bottom", bottom), ("start", left), ("end", right), ("left", left), ("right", right)):
+        el = OxmlElement(f"w:{k}"); el.set(qn("w:w"), str(v)); el.set(qn("w:type"), "dxa"); mar.append(el)
+    tcPr.append(mar)
+
+
+def fixed(table, widths):
+    table.autofit = False
+    lay = OxmlElement("w:tblLayout"); lay.set(qn("w:type"), "fixed"); table._tbl.tblPr.append(lay)
+    for gc, w in zip(table._tbl.tblGrid.findall(qn("w:gridCol")), widths):
+        gc.set(qn("w:w"), str(int(w.twips)))
+    for row in table.rows:
+        for c, w in zip(row.cells, widths):
+            c.width = w
+
+
+def run(p, txt, size=9.5, bold=False, color=None, italic=False):
+    r = p.add_run(txt)
+    r.font.size, r.bold, r.italic = Pt(size), bold, italic
+    if color is not None:
+        r.font.color.rgb = color
+    return r
+
+
+def cell_par(cell, first=True, after=0, align=None):
+    p = cell.paragraphs[0] if first else cell.add_paragraph()
+    p.paragraph_format.space_after = Pt(after)
+    p.paragraph_format.space_before = Pt(0)
+    if align is not None:
+        p.alignment = align
+    return p
+
+
+def section(doc, num, titre):
+    """Titre de section : numéro en pastille + filet bleu."""
+    t = doc.add_table(rows=1, cols=1)
+    fixed(t, [Cm(17.8)])
+    c = t.rows[0].cells[0]
+    borders(c, bottom=("single", 8, "1D3FA8"))
+    padding(c, top=20, bottom=30, left=0, right=0)
+    p = cell_par(c)
+    p.paragraph_format.keep_with_next = True
+    if num:
+        run(p, f"{num}  ", 12.5, True, ORANGE_T)
+    run(p, titre, 12.5, True, NAVY)
+    sp = doc.add_paragraph(); sp.paragraph_format.space_after = Pt(0)
+    sp.paragraph_format.keep_with_next = True
+    run(sp, "", 3)
+
+
+def footer(sec):
+    p = sec.footer.paragraphs[0]
+    p.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+    run(p, "Tal ZERBIB · Journal de bord — Projet Dataviz & IA · page ", 7.5, color=MUTED)
+    r = p.add_run()
+    r.font.size, r.font.color.rgb = Pt(7.5), MUTED
+    for kind, txt in (("begin", None), (None, "PAGE"), ("end", None)):
+        if kind:
+            el = OxmlElement("w:fldChar"); el.set(qn("w:fldCharType"), kind)
+        else:
+            el = OxmlElement("w:instrText"); el.set(qn("xml:space"), "preserve"); el.text = txt
+        r._r.append(el)
+
+
 def main():
     doc = Document()
     sec = doc.sections[0]
     sec.page_height, sec.page_width = Cm(29.7), Cm(21)
-    for m in ("left_margin", "right_margin"):
-        setattr(sec, m, Cm(1.6))
-    sec.top_margin = sec.bottom_margin = Cm(1.3)
+    sec.left_margin = sec.right_margin = Cm(1.6)
+    sec.top_margin, sec.bottom_margin = Cm(1.2), Cm(1.3)
+    sec.footer_distance = Cm(0.6)
     st = doc.styles["Normal"]
     st.font.name, st.font.size = FONT, Pt(9.5)
-    for nom in ("Heading 1", "Heading 2", "Table Grid"):
-        doc.styles[nom].font.name = FONT
     st.element.rPr.rFonts.set(qn("w:eastAsia"), FONT)
+    st.paragraph_format.space_after = Pt(2)
+    footer(sec)
+    W = Cm(17.8)
 
-    t = doc.add_paragraph()
-    r = t.add_run("Journal de bord analytique — Netflix : sur quoi miser pour maximiser l'engagement ?")
-    r.bold, r.font.size, r.font.color.rgb = True, Pt(15), NAVY
-    r.font.name = FONT
-    for lab, txt, url in [
-        ("Projet : ", "Dataviz & IA · M2 MIAGE, Université Paris-Dauphine", None),
-        ("Auteur : ", "Tal ZERBIB", None),
-        ("Format : ", "application interactive (Streamlit + Plotly)", None),
-        ("Application : ", "https://netflix-tal-zerbib.streamlit.app", "https://netflix-tal-zerbib.streamlit.app"),
-        ("Dépôt : ", "https://github.com/Talzerbib18/Projet-Data-Viz", "https://github.com/Talzerbib18/Projet-Data-Viz"),
-    ]:
-        p = para(doc, "", space_after=1)
-        r = p.add_run(lab)
-        r.bold, r.font.size, r.font.color.rgb = True, Pt(9), MUTED
+    # --- Bandeau titre
+    t = doc.add_table(rows=1, cols=1); fixed(t, [W])
+    c = t.rows[0].cells[0]; shade(c, "1D3FA8"); padding(c, 200, 200, 280, 280)
+    run(cell_par(c, after=2), "JOURNAL DE BORD ANALYTIQUE", 8.5, True, RGBColor(0xB8, 0xC8, 0xF5))
+    run(cell_par(c, first=False, after=2), "Netflix : sur quoi miser pour maximiser l'engagement ?", 17, True,
+        RGBColor(0xFF, 0xFF, 0xFF))
+    run(cell_par(c, first=False), "Nouveautés ou catalogue · mondial ou régional · nouvelles séries ou suites",
+        9.5, False, RGBColor(0xDB, 0xE4, 0xFB))
+    doc.add_paragraph().paragraph_format.space_after = Pt(0)
+
+    # --- Fiche projet (2 colonnes)
+    t = doc.add_table(rows=1, cols=2); fixed(t, [Cm(7.4), Cm(10.4)])
+    gauche, droite = t.rows[0].cells
+    for c in (gauche, droite):
+        shade(c, "F5F7FB"); padding(c, 110, 110, 180, 140)
+    borders(gauche, left=("single", 24, "1D3FA8"))
+    items_g = [("Auteur", "Tal ZERBIB", None),
+               ("Formation", "M2 MIAGE · Université Paris-Dauphine", None),
+               ("Format", "Application interactive (Streamlit + Plotly)", None),
+               ("Application", "netflix-tal-zerbib.streamlit.app", "https://netflix-tal-zerbib.streamlit.app"),
+               ("Dépôt", "github.com/Talzerbib18/Projet-Data-Viz", "https://github.com/Talzerbib18/Projet-Data-Viz")]
+    for i, (lab, txt, url) in enumerate(items_g):
+        p = cell_par(gauche, first=(i == 0), after=2)
+        run(p, lab.upper() + "   ", 6.5, True, MUTED)
+        p.add_run().add_break()
         if url:
             lien(p, txt, url)
         else:
-            r = p.add_run(txt)
-            r.font.size, r.font.color.rgb = Pt(9), MUTED
-    para(doc, "", size=4, space_after=2)
-    for i, (lab, txt) in enumerate([
-        ("Destinataire : ", "direction des programmes d'une plateforme de streaming (cas d'étude)."),
-        ("Intention : ", "éclairer une décision d'investissement (produire, renouveler, acquérir des licences, "
-                         "diffuser mondialement)."),
-        ("Données : ", "Netflix Engagement Reports S2 2023 → S1 2025 (TidyTuesday 2025-07-29), "
-                       "63 899 titres × semestres, 373 Md d'heures."),
-    ]):
-        p = para(doc, "", space_after=4 if i == 2 else 1)
-        r = p.add_run(lab)
-        r.bold, r.font.size = True, Pt(9.5)
-        r = p.add_run(txt)
-        r.font.size = Pt(9.5)
+            run(p, txt, 9)
+    items_d = [("Destinataire", "Direction des programmes d'une plateforme de streaming (cas d'étude)."),
+               ("Intention", "Éclairer une décision d'investissement : produire, renouveler, acquérir des licences, "
+                             "diffuser mondialement."),
+               ("Données", "Netflix Engagement Reports, S2 2023 → S1 2025 (TidyTuesday 2025-07-29) : "
+                           "63 899 titres × semestres, 373 milliards d'heures."),
+]
+    for i, (lab, txt) in enumerate(items_d):
+        p = cell_par(droite, first=(i == 0), after=3)
+        run(p, lab.upper(), 6.5, True, MUTED)
+        p.add_run().add_break()
+        run(p, txt, 9)
+    doc.add_paragraph().paragraph_format.space_after = Pt(0)
 
-    h(doc, "1. Prompt initial et contexte")
-    para(doc, "Outil : ChatGPT (GPT-6.2) · Itération 1 · Fichiers joints : movies.csv, shows.csv. "
-              "Le prompt donne le contexte, le public et les 4 questions, mais volontairement aucune règle de dataviz, "
-              "pour auditer les choix spontanés de l'IA. Texte exact :", space_after=2)
-    p = para(doc, PROMPT, size=8, italic=True, color=MUTED, space_after=4)
-    p.paragraph_format.left_indent = Cm(0.5)
+    # --- En bref (chiffres clés)
+    kpis = [("19 %", "des heures viennent des nouveautés du semestre"),
+            ("49 %", "viennent du catalogue sous licence"),
+            ("×1,5 – 2", "vues médianes mondial vs régional, à origine égale"),
+            ("−21 %", "de vues en médiane pour une saison suivante")]
+    t = doc.add_table(rows=1, cols=4); fixed(t, [Cm(4.45)] * 4)
+    for c, (v, l) in zip(t.rows[0].cells, kpis):
+        padding(c, 70, 70, 140, 100)
+        borders(c, left=("single", 12, "D6DEF5"))
+        run(cell_par(c, after=1), v, 16, True, ORANGE_T if v.startswith("−") else NAVY)
+        run(cell_par(c, first=False), l, 8, False, MUTED)
 
-    h(doc, "2. Proposition brute de l'IA")
-    para(doc, "L'IA a produit un script matplotlib (analyse_netflix.py) et 4 graphiques, reproduits sans retouche "
-              "ci-dessous (à gauche) en regard de la version finale (à droite). Points positifs à reconnaître : nettoyage "
-              "des lignes parasites, médianes plutôt que moyennes, barres à base zéro, notes de prudence en pied de graphique.",
-         space_after=4)
+    # --- 1. Prompt
+    section(doc, "1", "Prompt initial et contexte")
+    p = para(doc, "", space_after=3)
+    run(p, "Outil : ", bold=True); run(p, "ChatGPT (GPT-6.2) · itération 1 · fichiers joints : movies.csv, shows.csv. ")
+    run(p, "Le prompt donne le contexte, le public et les 4 questions, mais volontairement aucune règle de dataviz, "
+           "pour auditer les choix spontanés de l'IA.")
+    t = doc.add_table(rows=1, cols=1); fixed(t, [W])
+    c = t.rows[0].cells[0]; shade(c, "F5F7FB"); padding(c, 90, 90, 180, 140)
+    borders(c, left=("single", 18, "A9B0BB"))
+    run(cell_par(c, after=2), "TEXTE EXACT SOUMIS À L'IA", 6.5, True, MUTED)
+    for i, line in enumerate(PROMPT.split("\n")):
+        run(cell_par(c, first=False, after=1), line, 7.8, False, RGBColor(0x37, 0x41, 0x51), italic=True)
 
-    h(doc, "3 & 4. Audit critique, arbitrage et version corrigée")
-    para(doc, "Grille d'audit appliquée à chaque visuel : adéquation question → tâche → graphique (S4), attributs "
-              "pré-attentifs et couleur (S2), charge cognitive et data-ink (S3), intégrité des échelles et biais (S3), "
-              "lisibilité/accessibilité (daltonisme, S2). Registre des choix conservés / modifiés / écartés :",
-         space_after=4)
+    # --- 2. Proposition brute
+    section(doc, "2", "Proposition brute de l'IA")
+    p = para(doc, "", space_after=2)
+    run(p, "L'IA a produit un script matplotlib (analyse_netflix.py, conservé dans ia_brut/) et 4 graphiques, reproduits "
+           "sans retouche ci-dessous, à gauche, face à la version finale. ")
+    run(p, "Points positifs : ", bold=True)
+    run(p, "nettoyage des lignes parasites, médianes plutôt que moyennes, barres à base zéro, "
+           "mises en garde en pied de graphique.")
 
-    couleurs = {"Conservé": "E3EAFB", "Modifié": "FFF1E0", "Écarté": "FBE3E3", "Ajouté": "E9F7EC"}
-    for titre, img_ia, img_fin, lignes in AUDIT:
-        h(doc, titre, level=2)
-        im = doc.add_table(rows=1, cols=2)
-        im.alignment = WD_TABLE_ALIGNMENT.CENTER
-        for c, (src, lab) in zip(im.rows[0].cells, [(IA / img_ia, "Proposition IA (brute)"),
-                                                      (FIG / img_fin, "Version finale (app)")]):
-            c.paragraphs[0].add_run().add_picture(str(src), height=Cm(3.9))
-            c.paragraphs[0].alignment = WD_ALIGN_PARAGRAPH.CENTER
-            c.paragraphs[0].paragraph_format.space_after = Pt(0)
-            cap = c.add_paragraph()
-            cap.paragraph_format.space_after = Pt(2)
-            rr = cap.add_run(lab)
-            rr.font.size, rr.italic, rr.font.color.rgb = Pt(8), True, MUTED
-            cap.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        tb = doc.add_table(rows=1, cols=4)
-        tb.style = "Table Grid"
-        tb.autofit = False
-        widths = [Cm(1.7), Cm(5.2), Cm(5.4), Cm(5.5)]
-        tblPr = tb._tbl.tblPr
-        lay = OxmlElement("w:tblLayout"); lay.set(qn("w:type"), "fixed"); tblPr.append(lay)
-        grid = tb._tbl.tblGrid
-        for gc, w in zip(grid.findall(qn("w:gridCol")), widths):
-            gc.set(qn("w:w"), str(int(w.twips)))
-        for c, txt, w in zip(tb.rows[0].cells, ["Décision", "Constat sur la proposition IA",
-                                                "Principe du cours mobilisé", "Correction retenue"], widths):
-            c.width = w
-            c.paragraphs[0].add_run(txt).bold = True
-            shade(c, "F3F4F6")
-        for dec, constat, principe, corr in lignes:
+    # --- 3 & 4. Audit
+    section(doc, "3 & 4", "Audit critique, arbitrage et version corrigée")
+    p = para(doc, "", space_after=3)
+    run(p, "Grille d'audit : ", bold=True)
+    run(p, "adéquation question → tâche → graphique (S4) · attributs pré-attentifs et couleur (S2) · charge cognitive "
+           "et data-ink (S3) · intégrité des échelles et biais (S3) · accessibilité / daltonisme (S2).  ")
+    for dec in ("Conservé", "Modifié", "Écarté", "Ajouté"):
+        r = run(p, f" {dec} ", 7.5, True, DEC_TXT[dec])
+        hl = OxmlElement("w:shd"); hl.set(qn("w:val"), "clear"); hl.set(qn("w:fill"), DEC_BG[dec])
+        r._r.get_or_add_rPr().append(hl)
+        run(p, " ", 7.5)
+
+    widths = [Cm(1.8), Cm(5.2), Cm(5.2), Cm(5.6)]
+    for qi, (titre, img_ia, img_fin, lignes) in enumerate(AUDIT):
+        code, nom = titre.split(" · ", 1)
+        sp = para(doc, "", size=4, space_after=0)
+        im = doc.add_table(rows=1, cols=2); fixed(im, [Cm(8.9), Cm(8.9)])
+        im.rows[0]._tr.get_or_add_trPr().append(OxmlElement("w:cantSplit"))  # titre + images insécables
+        for k, (c, (src, lab, col)) in enumerate(zip(im.rows[0].cells,
+                                                     [(IA / img_ia, "PROPOSITION IA (BRUTE)", MUTED),
+                                                      (FIG / img_fin, "VERSION FINALE (APP)", NAVY)])):
+            hp = cell_par(c, after=4)
+            if k == 0:
+                run(hp, code + "  ", 11, True, ORANGE_T)
+                run(hp, nom, 11, True, NAVY)
+            else:
+                run(hp, " ", 11)
+            box = c.add_table(rows=1, cols=1)
+            bc = box.rows[0].cells[0]
+            padding(bc, 40, 40, 60, 60)
+            borders(bc, top=("single", 4, "E5E7EB"), bottom=("single", 4, "E5E7EB"),
+                    left=("single", 4, "E5E7EB"), right=("single", 4, "E5E7EB"))
+            run(cell_par(bc, after=2), lab, 6.5, True, col)
+            pp = cell_par(bc, first=False, align=WD_ALIGN_PARAGRAPH.CENTER)
+            pp.add_run().add_picture(str(src), height=Cm(3.6))
+            padding(c, 0, 0, 0 if k == 0 else 60, 60 if k == 0 else 0)
+            # paragraphe final obligatoire après une table imbriquée : le réduire
+            fin = c.add_paragraph(); fin.paragraph_format.space_after = Pt(0)
+            run(fin, "", 2)
+
+        tb = doc.add_table(rows=1, cols=4); fixed(tb, widths)
+        for c, txt in zip(tb.rows[0].cells, ["Décision", "Constat sur la proposition IA",
+                                             "Principe du cours mobilisé", "Correction retenue"]):
+            shade(c, "1D3FA8"); padding(c, 50, 50, 80, 80)
+            run(cell_par(c), txt, 7.8, True, RGBColor(0xFF, 0xFF, 0xFF))
+        for ri, (dec, constat, principe, corr) in enumerate(lignes):
             row = tb.add_row().cells
-            for c, txt, w in zip(row, [dec, constat, principe, corr], widths):
-                c.width = w
-                c.paragraphs[0].add_run(txt)
-            shade(row[0], couleurs[dec])
-            row[0].paragraphs[0].runs[0].bold = True
-        for rw in tb.rows:
-            for c in rw.cells:
-                for pp in c.paragraphs:
-                    pp.paragraph_format.space_after = Pt(0)
-                    for rr in pp.runs:
-                        rr.font.size = Pt(8)
+            for c, txt in zip(row, [dec, constat, principe, corr]):
+                padding(c, 45, 45, 80, 80)
+                borders(c, bottom=("single", 4, "E5E7EB"))
+                if c is row[0]:
+                    shade(c, DEC_BG[dec])
+                    run(cell_par(c), txt, 7.8, True, DEC_TXT[dec])
+                else:
+                    if ri % 2:
+                        shade(c, "FAFBFC")
+                    run(cell_par(c), txt, 7.8)
+        fixed(tb, widths)
 
-    h(doc, "Arbitrages transversaux")
-    for txt in [
-        "Une charte unique pour toute l'app : bleu foncé = nouveauté/focus, bleu moyen = lancement Netflix antérieur, "
-        "gris = catalogue sous licence/contexte, orange = baisse uniquement. Palette vérifiée par script "
-        "(séparation des couleurs sous daltonisme, contraste), sans rouge/vert (S2).",
-        "Chaque graphique porte un titre-message (la réponse), un sous-titre de lecture et la source ; les limites "
-        "sont placées dans un encart « Comment lire » pour ne pas surcharger le graphique (S3, guider l'utilisateur).",
-        "Interactivité utile uniquement : périmètre Films/Séries, parts ↔ volumes (Q1), bascule du biais (Q2), "
-        "nombre de séries (Q3), semestre et mesure (Q4).",
-        "Ce que l'IA a apporté : un premier jet rapide, un nettoyage correct et des mises en garde pertinentes. "
-        "Ce qu'elle n'a pas fait : interroger la signification du manquant, détecter le biais de confusion de la Q2, "
-        "homogénéiser la fenêtre de la Q3, synchroniser les axes de la Q4, ni penser une charte cohérente entre graphiques.",
+    # --- Arbitrages transversaux
+    section(doc, "", "Arbitrages transversaux et regard sur l'IA")
+    for lab, txt in [
+        ("Charte unique. ", "Bleu foncé = nouveauté / focus, bleu moyen = lancement Netflix antérieur, gris = catalogue "
+                            "sous licence / contexte, orange = baisse uniquement. Palette vérifiée par script (séparation "
+                            "des couleurs sous daltonisme, contraste), sans rouge/vert (S2)."),
+        ("Guider la lecture. ", "Chaque graphique porte un titre-message (la réponse), un sous-titre de lecture et la "
+                                "source ; les limites vont dans un encart « Comment lire » (S3)."),
+        ("Interactivité utile. ", "Périmètre Films/Séries, parts ↔ volumes (Q1), bascule du biais (Q2), nombre de "
+                                  "séries (Q3), semestre et mesure (Q4)."),
+        ("Bilan sur l'IA. ", "Apports : premier jet rapide, nettoyage correct, mises en garde pertinentes. Limites : elle "
+                             "n'a pas interrogé le sens du manquant, ni détecté le biais de confusion (Q2), ni homogénéisé "
+                             "la fenêtre (Q3), ni synchronisé les axes (Q4), ni pensé une charte cohérente."),
     ]:
-        p = para(doc, "• " + txt, space_after=2)
-        p.paragraph_format.left_indent = Cm(0.3)
+        p = para(doc, "", space_after=2)
+        p.paragraph_format.left_indent = Cm(0.35)
+        p.paragraph_format.first_line_indent = Cm(-0.35)
+        run(p, "▸ ", 8.5, True, NAVY)
+        run(p, lab, 8.8, True)
+        run(p, txt, 8.8)
 
     OUT.parent.mkdir(parents=True, exist_ok=True)
     doc.save(OUT)
