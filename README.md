@@ -1,7 +1,7 @@
 # Netflix : sur quoi miser pour maximiser l'engagement ?
 
 Projet **Dataviz & IA** — M2 MIAGE, Université Paris-Dauphine.
-Format : **application interactive** (Streamlit + Plotly).
+Format : **application interactive** (Streamlit + Plotly) — **[voir l'app en ligne](https://netflix-tal-zerbib.streamlit.app/)**.
 
 - **Destinataire** : direction des programmes d'une plateforme de streaming (cas d'étude)
 - **Intention** : éclairer une décision d'investissement
