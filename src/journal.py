@@ -134,7 +134,7 @@ def main():
          size=9.5, space_after=4)
 
     h(doc, "1. Prompt initial et contexte")
-    para(doc, "Outil : ChatGPT (GPT-5) · Itération 1 · Fichiers joints : movies.csv, shows.csv. "
+    para(doc, "Outil : ChatGPT (GPT-6.2) · Itération 1 · Fichiers joints : movies.csv, shows.csv. "
               "Le prompt donne le contexte, le public et les 4 questions, mais volontairement aucune règle de dataviz, "
               "pour auditer les choix spontanés de l'IA. Texte exact :", space_after=2)
     p = para(doc, PROMPT, size=8, italic=True, color=MUTED, space_after=4)
