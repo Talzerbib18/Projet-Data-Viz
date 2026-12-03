@@ -18,6 +18,7 @@ OUT = ROOT / "livrables" / "Journal_de_bord.docx"
 
 NAVY = RGBColor(0x1D, 0x3F, 0xA8)
 MUTED = RGBColor(0x6B, 0x72, 0x80)
+FONT = "Arial"  # pas de ligatures : le texte copié depuis le PDF reste correct
 
 PROMPT = """Je travaille sur un projet de visualisation de données. Je te joins deux fichiers CSV issus des "Netflix Engagement Reports" (fin 2023 à mi-2025) : movies.csv (films) et shows.csv (séries).
 Colonnes : source, report (période semestrielle), title, available_globally ("Yes"/"No"), release_date, hours_viewed, runtime, views (= hours_viewed / runtime).
@@ -91,6 +92,30 @@ def shade(cell, hex_color):
     tcPr.append(shd)
 
 
+def lien(p, texte, url):
+    """Ajoute un lien cliquable dans le paragraphe p."""
+    r_id = p.part.relate_to(url, "http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink",
+                            is_external=True)
+    hl = OxmlElement("w:hyperlink")
+    hl.set(qn("r:id"), r_id)
+    run = OxmlElement("w:r")
+    rpr = OxmlElement("w:rPr")
+    for tag, val in [("w:rFonts", None), ("w:color", "1D3FA8"), ("w:u", "single"), ("w:sz", "18")]:
+        el = OxmlElement(tag)
+        if tag == "w:rFonts":
+            for a in ("w:ascii", "w:hAnsi", "w:cs"):
+                el.set(qn(a), FONT)
+        else:
+            el.set(qn("w:val"), val)
+        rpr.append(el)
+    run.append(rpr)
+    t = OxmlElement("w:t")
+    t.text = texte
+    run.append(t)
+    hl.append(run)
+    p._p.append(hl)
+
+
 def para(doc, text, size=9.5, bold=False, color=None, italic=False, space_after=3):
     p = doc.add_paragraph()
     r = p.add_run(text)
@@ -106,6 +131,7 @@ def h(doc, text, level=1):
     p = doc.add_heading(text, level=level)
     for r in p.runs:
         r.font.color.rgb = NAVY
+        r.font.name = FONT
         r.font.size = Pt(13 if level == 1 else 11)
     p.paragraph_format.space_before = Pt(8 if level == 1 else 5)
     p.paragraph_format.keep_with_next = True
@@ -120,14 +146,31 @@ def main():
         setattr(sec, m, Cm(1.6))
     sec.top_margin = sec.bottom_margin = Cm(1.3)
     st = doc.styles["Normal"]
-    st.font.name, st.font.size = "Calibri", Pt(9.5)
+    st.font.name, st.font.size = FONT, Pt(9.5)
+    for nom in ("Heading 1", "Heading 2", "Table Grid"):
+        doc.styles[nom].font.name = FONT
+    st.element.rPr.rFonts.set(qn("w:eastAsia"), FONT)
 
     t = doc.add_paragraph()
     r = t.add_run("Journal de bord analytique — Netflix : sur quoi miser pour maximiser l'engagement ?")
     r.bold, r.font.size, r.font.color.rgb = True, Pt(15), NAVY
-    para(doc, "Projet Dataviz & IA · M2 MIAGE, Université Paris-Dauphine · Format : application interactive "
-              "(Streamlit + Plotly) · Auteur : Tal ZERBIB · Lien app : netflix-tal-zerbib.streamlit.app · Dépôt : github.com/Talzerbib18/Projet-Data-Viz",
-         size=9, color=MUTED, space_after=2)
+    r.font.name = FONT
+    for lab, txt, url in [
+        ("Projet : ", "Dataviz & IA · M2 MIAGE, Université Paris-Dauphine", None),
+        ("Auteur : ", "Tal ZERBIB", None),
+        ("Format : ", "application interactive (Streamlit + Plotly)", None),
+        ("Application : ", "https://netflix-tal-zerbib.streamlit.app", "https://netflix-tal-zerbib.streamlit.app"),
+        ("Dépôt : ", "https://github.com/Talzerbib18/Projet-Data-Viz", "https://github.com/Talzerbib18/Projet-Data-Viz"),
+    ]:
+        p = para(doc, "", space_after=1)
+        r = p.add_run(lab)
+        r.bold, r.font.size, r.font.color.rgb = True, Pt(9), MUTED
+        if url:
+            lien(p, txt, url)
+        else:
+            r = p.add_run(txt)
+            r.font.size, r.font.color.rgb = Pt(9), MUTED
+    para(doc, "", size=4, space_after=2)
     for i, (lab, txt) in enumerate([
         ("Destinataire : ", "direction des programmes d'une plateforme de streaming (cas d'étude)."),
         ("Intention : ", "éclairer une décision d'investissement (produire, renouveler, acquérir des licences, "
