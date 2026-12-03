@@ -126,7 +126,7 @@ def main():
     r = t.add_run("Journal de bord analytique — Netflix : sur quoi miser pour maximiser l'engagement ?")
     r.bold, r.font.size, r.font.color.rgb = True, Pt(15), NAVY
     para(doc, "Projet Dataviz & IA · M2 MIAGE, Université Paris-Dauphine · Format : application interactive "
-              "(Streamlit + Plotly) · Auteur : Tal ZERBIB · Lien app : [URL Streamlit] · Dépôt : [URL GitHub]",
+              "(Streamlit + Plotly) · Auteur : Tal ZERBIB · Lien app : [URL Streamlit] · Dépôt : github.com/Talzerbib18/Projet-Data-Viz",
          size=9, color=MUTED, space_after=2)
     para(doc, "Destinataire : direction des programmes d'une plateforme de streaming (cas d'étude). Intention : éclairer "
               "une décision d'investissement (produire, renouveler, licencier, diffuser mondialement). "
