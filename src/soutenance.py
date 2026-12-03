@@ -83,7 +83,7 @@ text(s, Inches(0.8), Inches(3.6), Inches(11.5), Inches(1.4),
       "Application interactive Streamlit + audit critique d'une proposition IA"], 20, False,
      RGBColor(0xDB, 0xE4, 0xFB))
 text(s, Inches(0.8), Inches(6.3), Inches(11.5), Inches(0.5),
-     "Projet Dataviz & IA · M2 MIAGE Paris-Dauphine · [Nom Prénom]", 14, False, RGBColor(0xDB, 0xE4, 0xFB))
+     "Projet Dataviz & IA · M2 MIAGE Paris-Dauphine · Tal ZERBIB", 14, False, RGBColor(0xDB, 0xE4, 0xFB))
 notes(s, "Bonjour. Mon projet s'adresse à la direction des programmes d'une plateforme de streaming, avec une "
          "intention : éclairer une décision d'investissement. J'ai utilisé les Netflix Engagement Reports : "
          "4 semestres, 64 000 lignes, 373 milliards d'heures. Le livrable est une application Streamlit.")

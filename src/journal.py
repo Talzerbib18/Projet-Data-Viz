@@ -126,7 +126,7 @@ def main():
     r = t.add_run("Journal de bord analytique — Netflix : sur quoi miser pour maximiser l'engagement ?")
     r.bold, r.font.size, r.font.color.rgb = True, Pt(15), NAVY
     para(doc, "Projet Dataviz & IA · M2 MIAGE, Université Paris-Dauphine · Format : application interactive "
-              "(Streamlit + Plotly) · Auteur : [Nom Prénom] · Lien app : [URL Streamlit] · Dépôt : [URL GitHub]",
+              "(Streamlit + Plotly) · Auteur : Tal ZERBIB · Lien app : [URL Streamlit] · Dépôt : [URL GitHub]",
          size=9, color=MUTED, space_after=2)
     para(doc, "Destinataire : direction des programmes d'une plateforme de streaming (cas d'étude). Intention : éclairer "
               "une décision d'investissement (produire, renouveler, licencier, diffuser mondialement). "
@@ -134,7 +134,7 @@ def main():
          size=9.5, space_after=4)
 
     h(doc, "1. Prompt initial et contexte")
-    para(doc, "Outil : [ChatGPT / modèle à préciser] · Itération 1 · Fichiers joints : movies.csv, shows.csv. "
+    para(doc, "Outil : ChatGPT (GPT-5) · Itération 1 · Fichiers joints : movies.csv, shows.csv. "
               "Le prompt donne le contexte, le public et les 4 questions, mais volontairement aucune règle de dataviz, "
               "pour auditer les choix spontanés de l'IA. Texte exact :", space_after=2)
     p = para(doc, PROMPT, size=8, italic=True, color=MUTED, space_after=4)
